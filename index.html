@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MARX · Cosmic Ascension</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Press+Start+2P&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+} }
+</script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Space Grotesk',sans-serif;color:#ffd2f2;cursor:none}
+  #game{position:fixed;inset:0}
+  #game canvas{display:block}
+
+  .hud{position:fixed;font-family:'Press Start 2P',monospace;color:#fff;text-shadow:0 0 8px #ff66cc,0 0 18px #aa1188;z-index:10;pointer-events:none;font-size:11px;letter-spacing:1px}
+  .hud.tl{top:18px;left:20px}
+  .hud.tr{top:18px;right:20px;text-align:right}
+  .hud.bl{bottom:18px;left:20px;font-size:9px;line-height:1.7}
+  .hud.br{bottom:18px;right:20px;text-align:right;font-size:9px;line-height:1.7}
+  .star{display:inline-block;color:#ffd700;text-shadow:0 0 6px #ffd700;margin-right:4px}
+
+  .cd-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .cd-label{font-size:8px;color:#ff8acc;width:46px}
+  .cd-bar{width:90px;height:6px;border:1px solid #aa1188;background:rgba(0,0,0,0.5);border-radius:2px;overflow:hidden}
+  .cd-fill{height:100%;background:linear-gradient(90deg,#ff66cc,#aa1188);transition:width 0.05s linear;box-shadow:0 0 4px #ff66cc}
+
+  .title-screen{position:fixed;inset:0;background:radial-gradient(ellipse at center,#1a0826 0%,#000 80%);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:default}
+  .title-screen.hidden{display:none}
+  .title-screen h1{font-family:'Press Start 2P',monospace;font-size:84px;color:#fff;text-shadow:0 0 20px #ff66cc,0 0 40px #aa1188,0 0 60px #6b1a8c;letter-spacing:18px;margin-bottom:18px;animation:title-float 3s ease-in-out infinite}
+  .title-screen .subtitle{font-family:'Cinzel',serif;font-size:18px;color:#ffd2f2;letter-spacing:6px;margin-bottom:8px;opacity:0.85}
+  .title-screen .edition{font-family:'Cinzel',serif;font-size:11px;color:#ffd700;letter-spacing:8px;margin-bottom:42px;opacity:0.7}
+  .title-screen .controls{display:grid;grid-template-columns:auto auto;gap:8px 24px;font-family:'Press Start 2P',monospace;font-size:10px;color:#ffd2f2;margin-bottom:42px;line-height:2}
+  .title-screen .controls .key{color:#ffd700;text-shadow:0 0 8px #ffd700}
+  .title-screen .start{padding:18px 36px;background:rgba(170,17,136,0.25);border:2px solid #ff66cc;color:#fff;font-family:'Press Start 2P',monospace;font-size:14px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-shadow:0 0 8px #ff66cc;animation:start-pulse 1.6s ease-in-out infinite}
+  .title-screen .start:hover{background:rgba(170,17,136,0.5);transform:scale(1.05)}
+  .title-screen .credits{position:absolute;bottom:18px;font-size:8px;color:#ff66cc;font-family:'Press Start 2P',monospace;letter-spacing:2px;opacity:0.5}
+  @keyframes title-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes start-pulse{0%,100%{box-shadow:0 0 10px #ff66cc}50%{box-shadow:0 0 30px #ff66cc,0 0 50px #aa1188}}
+
+  .popup{position:absolute;font-family:'Press Start 2P',monospace;font-size:14px;color:#ffd700;text-shadow:0 0 8px #ffd700,0 0 16px #ff8c00;pointer-events:none;animation:popup-rise 1.4s ease-out forwards;z-index:5}
+  @keyframes popup-rise{0%{opacity:0;transform:translateY(0) scale(0.6)}20%{opacity:1;transform:translateY(-10px) scale(1.2)}100%{opacity:0;transform:translateY(-80px) scale(0.9)}}
+
+  #cursor{position:fixed;width:0;height:0;pointer-events:none;z-index:200;transform:translate(-50%,-50%)}
+  #cursor::before{content:'✦';position:absolute;left:0;top:0;transform:translate(-50%,-50%);color:#ff66cc;font-size:18px;text-shadow:0 0 8px #ff66cc}
+
+  .win-screen{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99;display:none;flex-direction:column;align-items:center;justify-content:center;cursor:default;backdrop-filter:blur(8px)}
+  .win-screen.show{display:flex}
+  .win-screen h2{font-family:'Press Start 2P',monospace;font-size:44px;color:#ffd700;text-shadow:0 0 16px #ffd700,0 0 32px #ff8c00;margin-bottom:28px;letter-spacing:4px}
+  .win-screen .score-final{font-family:'Press Start 2P',monospace;font-size:18px;color:#ffd2f2;margin-bottom:32px;letter-spacing:2px}
+  .win-screen button{padding:14px 28px;background:rgba(170,17,136,0.25);border:2px solid #ff66cc;color:#fff;font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px}
+
+  .hint{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;font-family:'Press Start 2P',monospace;font-size:7px;letter-spacing:2px;color:rgba(255,210,242,0.4);z-index:5}
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+<div id="cursor"></div>
+
+<div class="hud tl">
+  <div><span class="star">✦</span>SCORE <span id="score" style="color:#ffd700">0</span></div>
+  <div style="margin-top:8px"><span class="star">✧</span>KIRBYS LEFT <span id="kirbys-left" style="color:#ff66cc">5</span></div>
+</div>
+
+<div class="hud tr">
+  <div>HITS <span id="hits" style="color:#ffd2f2">0</span></div>
+  <div style="margin-top:8px;font-size:9px;color:#ff8acc">MARX · COURT JESTER</div>
+</div>
+
+<div class="hud bl">
+  <div class="cd-row"><span class="cd-label">CUTTER</span><div class="cd-bar"><div class="cd-fill" id="cd-cutter" style="width:100%"></div></div></div>
+  <div class="cd-row"><span class="cd-label">BLACK</span><div class="cd-bar"><div class="cd-fill" id="cd-hole" style="width:100%"></div></div></div>
+  <div class="cd-row"><span class="cd-label">LASER</span><div class="cd-bar"><div class="cd-fill" id="cd-laser" style="width:100%"></div></div></div>
+  <div class="cd-row"><span class="cd-label">ICE</span><div class="cd-bar"><div class="cd-fill" id="cd-ice" style="width:100%"></div></div></div>
+  <div class="cd-row"><span class="cd-label">WARP</span><div class="cd-bar"><div class="cd-fill" id="cd-warp" style="width:100%"></div></div></div>
+</div>
+
+<div class="hud br">
+  <div>WASD &middot; FLY</div>
+  <div>SPACE &middot; CUTTER BLADE</div>
+  <div>Q &middot; BLACK HOLE</div>
+  <div>E &middot; PINK LASER</div>
+  <div>F &middot; ICE BALL</div>
+  <div>SHIFT &middot; WARP DASH</div>
+  <div>MOUSE &middot; LOOK</div>
+</div>
+
+<div class="title-screen" id="title">
+  <h1>MARX</h1>
+  <div class="subtitle">COSMIC ASCENSION</div>
+  <div class="edition">CINEMATIC EDITION</div>
+  <div class="controls">
+    <span class="key">WASD</span><span>Fly through the void</span>
+    <span class="key">MOUSE</span><span>Rotate the jester's gaze</span>
+    <span class="key">SPACE</span><span>Throw spinning cutter blades</span>
+    <span class="key">Q</span><span>Open a black hole</span>
+    <span class="key">E</span><span>Fire the pink laser</span>
+    <span class="key">F</span><span>Drop a giant ice ball</span>
+    <span class="key">SHIFT</span><span>Warp teleport</span>
+  </div>
+  <button class="start" id="start-btn">ASCEND</button>
+  <div class="credits">EUDAIMON · ROYAL ENTERTAINMENT · 2026</div>
+</div>
+
+<div class="win-screen" id="win-screen">
+  <h2 id="win-title">GALAXY DEVOURED</h2>
+  <div class="score-final" id="win-score">SCORE · 0 · HITS · 0</div>
+  <button onclick="location.reload()">ASCEND AGAIN</button>
+</div>
+
+<div class="hint">A EUDAIMON CREATION &middot; THE JESTER WAS LYING</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer }   from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }       from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass }  from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass }       from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass }       from 'three/addons/postprocessing/ShaderPass.js';
+
+// ═══════════════════════════════════════════════════════════════════════
+//  AUDIO ENGINE — synthesized cosmic soundscape
+// ═══════════════════════════════════════════════════════════════════════
+class AudioEngine {
+    constructor(){ this.ctx = null; this.master = null; this.ambientStarted = false; }
+    init() {
+        if (this.ctx) return;
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.45;
+        this.master.connect(this.ctx.destination);
+    }
+    startAmbient() {
+        if (!this.ctx || this.ambientStarted) return;
+        this.ambientStarted = true;
+        // 4-osc cosmic drone
+        [49, 65.41, 98, 130.81].forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = i % 2 ? 'sawtooth' : 'sine';
+            osc.frequency.value = f;
+            const g = this.ctx.createGain();
+            g.gain.value = 0.035;
+            const lfo = this.ctx.createOscillator();
+            lfo.frequency.value = 0.1 + Math.random() * 0.2;
+            const lfoGain = this.ctx.createGain();
+            lfoGain.gain.value = 0.025;
+            lfo.connect(lfoGain).connect(g.gain);
+            lfo.start();
+            const filt = this.ctx.createBiquadFilter();
+            filt.type = 'lowpass';
+            filt.frequency.value = 600;
+            filt.Q.value = 0.6;
+            osc.connect(filt).connect(g).connect(this.master);
+            osc.start();
+        });
+        // High shimmer arpeggio (slow, sparkly)
+        const shimmerNotes = [880, 1046.5, 1318.5, 1567.98];
+        let arpIdx = 0;
+        setInterval(() => {
+            if (!this.ctx || !this.ambientStarted) return;
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = shimmerNotes[arpIdx % shimmerNotes.length];
+            arpIdx++;
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.04, t + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+            osc.connect(g).connect(this.master);
+            osc.start(t); osc.stop(t + 1.1);
+        }, 1500);
+    }
+    playCutter() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(1400, t);
+        osc.frequency.exponentialRampToValueAtTime(400, t + 0.2);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.25, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.3);
+    }
+    playBlackHole() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(40, t);
+        osc.frequency.exponentialRampToValueAtTime(120, t + 1.5);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.5, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass'; filt.frequency.value = 200;
+        osc.connect(filt).connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 1.6);
+        // Sucking noise layer
+        const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 1.5, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random()-0.5) * (1 - i/d.length);
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const sf = this.ctx.createBiquadFilter(); sf.type = 'bandpass';
+        sf.frequency.setValueAtTime(80, t);
+        sf.frequency.exponentialRampToValueAtTime(800, t + 1.5);
+        const sg = this.ctx.createGain();
+        sg.gain.setValueAtTime(0.3, t);
+        sg.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+        src.connect(sf).connect(sg).connect(this.master);
+        src.start(t);
+    }
+    playLaser() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'square';
+        osc.frequency.setValueAtTime(1800, t);
+        osc.frequency.exponentialRampToValueAtTime(3500, t + 0.05);
+        osc.frequency.exponentialRampToValueAtTime(800, t + 0.4);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.45);
+    }
+    playIceDrop() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        // Whoosh in
+        const osc = this.ctx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(80, t);
+        osc.frequency.exponentialRampToValueAtTime(40, t + 0.5);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.4, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.55);
+    }
+    playIceImpact() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.4, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random()-0.5) * Math.exp(-i/(d.length*0.2));
+        const src = this.ctx.createBufferSource(); src.buffer = buf;
+        const f = this.ctx.createBiquadFilter(); f.type = 'highpass';
+        f.frequency.value = 800;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.4, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        src.connect(f).connect(g).connect(this.master);
+        src.start(t);
+    }
+    playWarp() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, t);
+        osc.frequency.exponentialRampToValueAtTime(2200, t + 0.15);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.3);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.25, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.35);
+    }
+    playMarxLaugh() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        // Mischievous high-pitched 5-note giggle
+        [800, 1000, 880, 1100, 720].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator(); osc.type = 'square';
+            osc.frequency.value = freq;
+            const start = t + i * 0.07;
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0, start);
+            g.gain.linearRampToValueAtTime(0.1, start + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+            const filt = this.ctx.createBiquadFilter();
+            filt.type = 'bandpass'; filt.frequency.value = freq;
+            osc.connect(filt).connect(g).connect(this.master);
+            osc.start(start); osc.stop(start + 0.15);
+        });
+    }
+    playKirbyPoyo() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, t);
+        osc.frequency.exponentialRampToValueAtTime(1200, t + 0.1);
+        osc.frequency.exponentialRampToValueAtTime(900, t + 0.2);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.12, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.3);
+    }
+    playKirbyHurt() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(); osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(600, t);
+        osc.frequency.exponentialRampToValueAtTime(150, t + 0.3);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.2, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.4);
+    }
+    playKirbyDefeat() {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        // Star-burst arpeggio (going UP for victory feel)
+        [523, 659, 784, 1046].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator(); osc.type = 'triangle';
+            osc.frequency.value = freq;
+            const start = t + i * 0.06;
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0, start);
+            g.gain.linearRampToValueAtTime(0.2, start + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.001, start + 0.4);
+            osc.connect(g).connect(this.master);
+            osc.start(start); osc.stop(start + 0.45);
+        });
+    }
+}
+const audio = new AudioEngine();
+
+// ═══ CURSOR ════════════════════════════════════════════════════════════
+const cursor = document.getElementById('cursor');
+document.addEventListener('mousemove', e => { cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px'; });
+
+// ═══ SCENE ═════════════════════════════════════════════════════════════
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000010);
+scene.fog = new THREE.FogExp2(0x080018, 0.008);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.1, 800);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('game').appendChild(renderer.domElement);
+
+// ═══ POST-PROCESSING ═══════════════════════════════════════════════════
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    1.4, 0.7, 0.12
+);
+composer.addPass(bloomPass);
+
+const cinematicShader = {
+    uniforms: {
+        tDiffuse: { value: null }, time: { value: 0 },
+        chroma: { value: 0.0036 }, grain: { value: 0.05 }, vignette: { value: 1.5 }
+    },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float time, chroma, grain, vignette;
+        varying vec2 vUv;
+        float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        void main(){
+            vec2 c = vUv - 0.5;
+            float d = length(c);
+            vec2 dir = c / max(d, 0.0001);
+            vec3 col;
+            col.r = texture2D(tDiffuse, vUv - dir * chroma * d).r;
+            col.g = texture2D(tDiffuse, vUv).g;
+            col.b = texture2D(tDiffuse, vUv + dir * chroma * d).b;
+            float g = (rnd(vUv * (0.5 + fract(time))) - 0.5) * grain;
+            col += g;
+            float v = smoothstep(vignette * 0.5, vignette, d);
+            col *= 1.0 - v * 0.55;
+            // Magenta cosmic grade in shadows
+            float lum = dot(col, vec3(0.299,0.587,0.114));
+            col = mix(col, col * vec3(1.05, 0.88, 1.08), 1.0 - lum);
+            gl_FragColor = vec4(col, 1.0);
+        }
+    `
+};
+const cinematicPass = new ShaderPass(cinematicShader);
+composer.addPass(cinematicPass);
+composer.addPass(new OutputPass());
+
+// ═══ SPACE — STARS ═════════════════════════════════════════════════════
+const starCount = 2400;
+const starGeo = new THREE.BufferGeometry();
+const starPositions = new Float32Array(starCount * 3);
+const starColors = new Float32Array(starCount * 3);
+const starSizes = new Float32Array(starCount);
+for (let i = 0; i < starCount; i++) {
+    const r = 200 + Math.random() * 300;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    starPositions[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    starPositions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    starPositions[i*3+2] = r * Math.cos(phi);
+    // Color: white, blue-white, gold-white, pink-white
+    const c = Math.random();
+    if (c < 0.7) { starColors[i*3]=1; starColors[i*3+1]=1; starColors[i*3+2]=1; }
+    else if (c < 0.85) { starColors[i*3]=0.6; starColors[i*3+1]=0.7; starColors[i*3+2]=1; }
+    else if (c < 0.95) { starColors[i*3]=1; starColors[i*3+1]=0.9; starColors[i*3+2]=0.5; }
+    else { starColors[i*3]=1; starColors[i*3+1]=0.5; starColors[i*3+2]=0.9; }
+    starSizes[i] = 1 + Math.random() * 3;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+starGeo.setAttribute('color',    new THREE.BufferAttribute(starColors, 3));
+starGeo.setAttribute('size',     new THREE.BufferAttribute(starSizes, 1));
+
+const starMat = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+        attribute float size;
+        varying vec3 vColor;
+        uniform float time;
+        void main(){
+            vColor = color;
+            float twinkle = 0.7 + 0.3 * sin(time * 2.0 + position.x * 0.1 + position.y * 0.05);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = size * twinkle * (300.0 / -mv.z);
+        }
+    `,
+    fragmentShader: `
+        varying vec3 vColor;
+        void main(){
+            vec2 c = gl_PointCoord - 0.5;
+            float d = length(c);
+            if (d > 0.5) discard;
+            float a = 1.0 - smoothstep(0.1, 0.5, d);
+            gl_FragColor = vec4(vColor, a);
+        }
+    `,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false
+});
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// ═══ DISTANT NOVA PLANET ═══════════════════════════════════════════════
+const novaGroup = new THREE.Group();
+const novaCore = new THREE.Mesh(
+    new THREE.SphereGeometry(28, 48, 36),
+    new THREE.MeshBasicMaterial({
+        color: 0xff66cc
+    })
+);
+novaCore.material = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vPos;
+        void main(){
+            vNormal = normalize(normalMatrix * normal);
+            vPos = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+    `,
+    fragmentShader: `
+        uniform float time;
+        varying vec3 vNormal;
+        varying vec3 vPos;
+        // simplex-lite noise via sin
+        float noise(vec3 p){
+            return 0.5 + 0.5 * sin(p.x * 1.3 + time*0.6) * cos(p.y * 1.1 - time * 0.4) * sin(p.z * 0.9 + time * 0.3);
+        }
+        void main(){
+            vec3 p = normalize(vPos) * 3.0;
+            float n = noise(p);
+            float n2 = noise(p * 2.0 + vec3(time * 0.2));
+            vec3 hot = vec3(1.0, 0.7, 0.4);
+            vec3 mid = vec3(0.9, 0.3, 0.6);
+            vec3 dark = vec3(0.4, 0.1, 0.5);
+            vec3 col = mix(dark, mid, n);
+            col = mix(col, hot, n2 * n2);
+            // Fresnel rim
+            float fres = pow(1.0 - max(dot(vNormal, vec3(0,0,1)), 0.0), 2.0);
+            col += vec3(1.0, 0.5, 0.8) * fres * 0.6;
+            gl_FragColor = vec4(col, 1.0);
+        }
+    `
+});
+novaGroup.add(novaCore);
+// Glow halo
+const novaHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(36, 32, 24),
+    new THREE.MeshBasicMaterial({
+        color: 0xff88dd,
+        transparent: true,
+        opacity: 0.18,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    })
+);
+novaGroup.add(novaHalo);
+// Rings
+for (let r = 0; r < 3; r++) {
+    const ring = new THREE.Mesh(
+        new THREE.RingGeometry(40 + r * 4, 41 + r * 4, 64),
+        new THREE.MeshBasicMaterial({
+            color: r === 0 ? 0xff66cc : r === 1 ? 0xffd700 : 0x66ccff,
+            transparent: true, opacity: 0.5,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        })
+    );
+    ring.rotation.x = Math.PI / 2 + r * 0.1;
+    ring.userData.spin = (r % 2 ? 1 : -1) * 0.0005;
+    novaGroup.add(ring);
+}
+novaGroup.position.set(-100, 30, -120);
+scene.add(novaGroup);
+
+// Nova lights pulse
+const novaKey = new THREE.PointLight(0xff66cc, 1.6, 600, 0.2);
+novaKey.position.copy(novaGroup.position);
+scene.add(novaKey);
+const novaFill = new THREE.PointLight(0xffd700, 0.8, 600, 0.4);
+novaFill.position.set(-90, 20, -100);
+scene.add(novaFill);
+
+// ═══ AMBIENT LIGHT ═════════════════════════════════════════════════════
+scene.add(new THREE.AmbientLight(0x442266, 0.3));
+const cosmicLight = new THREE.DirectionalLight(0xff88cc, 0.4);
+cosmicLight.position.set(-30, 20, -10);
+scene.add(cosmicLight);
+
+// Marx aura
+const auraLight = new THREE.PointLight(0xff66cc, 2.5, 18, 1.4);
+scene.add(auraLight);
+
+// ═══ FLOATING ASTEROIDS / DEBRIS ═══════════════════════════════════════
+const asteroids = [];
+for (let i = 0; i < 20; i++) {
+    const r = 0.3 + Math.random() * 1.2;
+    const m = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(r, 0),
+        new THREE.MeshStandardMaterial({
+            color: 0x554477, roughness: 0.85,
+            emissive: 0x331155, emissiveIntensity: 0.2
+        })
+    );
+    const dist = 25 + Math.random() * 60;
+    const ang = Math.random() * Math.PI * 2;
+    const elev = (Math.random() - 0.5) * 30;
+    m.position.set(Math.cos(ang) * dist, elev, Math.sin(ang) * dist);
+    m.userData.spin = new THREE.Vector3(
+        (Math.random()-0.5) * 0.01,
+        (Math.random()-0.5) * 0.01,
+        (Math.random()-0.5) * 0.01
+    );
+    m.userData.orbit = new THREE.Vector3(
+        (Math.random()-0.5) * 0.0006,
+        0,
+        (Math.random()-0.5) * 0.0006
+    );
+    scene.add(m);
+    asteroids.push(m);
+}
+
+// ═══ MARX CHARACTER ════════════════════════════════════════════════════
+const marx = new THREE.Group();
+
+// Body — purple sphere with custom shader (fresnel + pulse)
+const marxShader = {
+    uniforms: {
+        time:       { value: 0 },
+        opacity:    { value: 0.96 },
+        baseColor:  { value: new THREE.Color(0x6b1a8c) },
+        glowColor:  { value: new THREE.Color(0xff66cc) }
+    },
+    vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        varying vec3 vPos;
+        void main(){
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - worldPos.xyz);
+            vPos = position;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+    `,
+    fragmentShader: `
+        uniform float time, opacity;
+        uniform vec3 baseColor, glowColor;
+        varying vec3 vNormalW, vViewDir, vPos;
+        void main(){
+            float fresnel = pow(1.0 - max(dot(vNormalW, vViewDir), 0.0), 1.8);
+            float pulse = 0.5 + 0.5 * sin(time * 2.5);
+            vec3 col = mix(baseColor, glowColor, fresnel);
+            col += glowColor * fresnel * 0.4 * pulse;
+            float shimmer = 0.5 + 0.5 * sin(time * 3.5 + vPos.y * 5.0);
+            col += vec3(0.15, 0.05, 0.2) * shimmer;
+            gl_FragColor = vec4(col, opacity);
+        }
+    `,
+    transparent: true,
+    side: THREE.DoubleSide
+};
+const marxMat = new THREE.ShaderMaterial(marxShader);
+
+const marxBody = new THREE.Mesh(
+    new THREE.SphereGeometry(0.7, 32, 32),
+    marxMat
+);
+marxBody.scale.set(1, 0.92, 1);
+marx.add(marxBody);
+
+// Eyes — large yellow with mischievous slant + black slits
+function makeMarxEye(side) {
+    const g = new THREE.Group();
+    const yel = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffd700 })
+    );
+    yel.scale.set(1, 1.2, 0.5);
+    g.add(yel);
+    const pup = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0x000000 })
+    );
+    pup.position.set(0.04 * side, 0, 0.13);
+    g.add(pup);
+    g.position.set(0.28 * side, 0.18, 0.55);
+    g.rotation.z = -0.45 * side; // hard slant inward (mischievous)
+    return g;
+}
+marx.add(makeMarxEye(-1), makeMarxEye(1));
+
+// Mouth — wide grin with sharp teeth
+const mouthGroup = new THREE.Group();
+mouthGroup.position.set(0, -0.1, 0.62);
+
+const grin = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 8, 0, Math.PI*2, 0, Math.PI/2),
+    new THREE.MeshStandardMaterial({ color: 0x220011, side: THREE.DoubleSide, emissive: 0x550022, emissiveIntensity: 0.4 })
+);
+grin.rotation.x = -Math.PI / 1.7;
+grin.scale.set(1.4, 0.7, 0.3);
+mouthGroup.add(grin);
+
+// Teeth (sharp triangles arranged along the smile)
+for (let i = -2; i <= 2; i++) {
+    const t = new THREE.Mesh(
+        new THREE.ConeGeometry(0.04, 0.1, 4),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+    );
+    t.position.set(i * 0.08, -0.05, 0.04);
+    t.rotation.x = -Math.PI;
+    mouthGroup.add(t);
+}
+marx.add(mouthGroup);
+
+// Jester hat — two big striped cones with bell tips
+function makeJesterFlap(side) {
+    const g = new THREE.Group();
+    // Striped cone
+    const stripes = [0xff66cc, 0x6b1a8c, 0xff66cc, 0x6b1a8c, 0xffd700];
+    stripes.forEach((c, i) => {
+        const segH = 0.22;
+        const r1 = 0.32 - i * 0.05;
+        const r2 = 0.32 - (i+1) * 0.05;
+        const ring = new THREE.Mesh(
+            new THREE.CylinderGeometry(r2, r1, segH, 16),
+            new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1, emissive: c, emissiveIntensity: 0.15 })
+        );
+        ring.position.y = i * segH;
+        g.add(ring);
+    });
+    // Bell tip
+    const bell = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.25, emissive: 0x665500, emissiveIntensity: 0.4 })
+    );
+    bell.position.y = stripes.length * 0.22 + 0.05;
+    g.add(bell);
+    g.position.set(0.28 * side, 0.5, 0);
+    g.rotation.z = -0.5 * side; // flop outward
+    return g;
+}
+const hatLeft  = makeJesterFlap(-1);
+const hatRight = makeJesterFlap(1);
+marx.add(hatLeft, hatRight);
+
+// Wings — butterfly style, animated flap
+function makeWing(side) {
+    const g = new THREE.Group();
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(0.4 * side, 0.6, 1.4 * side, 0.6, 1.6 * side, 0);
+    shape.bezierCurveTo(1.4 * side, -0.8, 0.6 * side, -0.8, 0, 0);
+    const wingGeo = new THREE.ShapeGeometry(shape, 24);
+    const wingMat = new THREE.MeshStandardMaterial({
+        color: 0xff8ec5,
+        emissive: 0xff66cc,
+        emissiveIntensity: 0.5,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+        metalness: 0.1, roughness: 0.4
+    });
+    const wing = new THREE.Mesh(wingGeo, wingMat);
+    g.add(wing);
+    // Wing pattern dot
+    const dot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.18, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffd700, emissiveIntensity: 0.8, side: THREE.DoubleSide })
+    );
+    dot.position.set(0.85 * side, 0.05, 0.001);
+    g.add(dot);
+    g.position.set(0, 0.1, -0.4);
+    return g;
+}
+const leftWing  = makeWing(-1);
+const rightWing = makeWing(1);
+marx.add(leftWing, rightWing);
+
+marx.position.set(0, 4, 0);
+scene.add(marx);
+
+// ═══ KIRBY NPCs ════════════════════════════════════════════════════════
+function makeKirby(x, y, z) {
+    const g = new THREE.Group();
+    // Body
+    const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 24, 18),
+        new THREE.MeshStandardMaterial({ color: 0xffaaca, roughness: 0.55, emissive: 0xff66cc, emissiveIntensity: 0.18 })
+    );
+    body.castShadow = true;
+    g.add(body);
+    // Eyes
+    [-0.16, 0.16].forEach(ex => {
+        const eye = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 12, 12),
+            new THREE.MeshBasicMaterial({ color: 0x000033 })
+        );
+        eye.scale.set(0.6, 1.4, 0.4);
+        eye.position.set(ex, 0.1, 0.42);
+        g.add(eye);
+        const shine = new THREE.Mesh(
+            new THREE.SphereGeometry(0.025, 6, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        shine.position.set(ex + 0.01, 0.15, 0.46);
+        g.add(shine);
+    });
+    // Blush ovals
+    [-0.22, 0.22].forEach(bx => {
+        const bl = new THREE.Mesh(
+            new THREE.CircleGeometry(0.06, 16),
+            new THREE.MeshBasicMaterial({ color: 0xff5577 })
+        );
+        bl.position.set(bx, -0.04, 0.45);
+        g.add(bl);
+    });
+    // Tiny mouth
+    const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.04, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x441122 })
+    );
+    m.position.set(0, -0.05, 0.46);
+    g.add(m);
+    // Stub feet
+    [-0.18, 0.18].forEach(fx => {
+        const foot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xc83465, roughness: 0.5 })
+        );
+        foot.scale.set(1.2, 0.6, 1.4);
+        foot.position.set(fx, -0.42, 0.05);
+        g.add(foot);
+    });
+    // Stub arms
+    [-0.42, 0.42].forEach(ax => {
+        const arm = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xffaaca, roughness: 0.55 })
+        );
+        arm.position.set(ax, -0.05, 0.1);
+        g.add(arm);
+    });
+
+    g.position.set(x, y, z);
+    g.userData = {
+        type: 'kirby',
+        hp: 3,
+        maxHp: 3,
+        state: 'idle',
+        defeated: false,
+        bobPhase: Math.random() * Math.PI * 2,
+        baseY: y,
+        speed: 0.04,
+        knockbackTimer: 0,
+        knockback: new THREE.Vector3(),
+        defeatTime: 0,
+        body: body,
+        hpBar: null
+    };
+
+    // HP bar (DOM)
+    const hpBar = document.createElement('div');
+    hpBar.style.cssText = `position:absolute;width:60px;height:5px;border:1px solid #fff;background:rgba(0,0,0,0.6);pointer-events:none;z-index:5;border-radius:2px`;
+    const hpFill = document.createElement('div');
+    hpFill.style.cssText = `width:100%;height:100%;background:linear-gradient(90deg,#ffaaca,#ff5588);transition:width 0.2s`;
+    hpBar.appendChild(hpFill);
+    document.body.appendChild(hpBar);
+    g.userData.hpBar = hpBar;
+    g.userData.hpFill = hpFill;
+    return g;
+}
+
+const kirbys = [];
+const NUM_KIRBYS = 5;
+for (let i = 0; i < NUM_KIRBYS; i++) {
+    const a = (i / NUM_KIRBYS) * Math.PI * 2;
+    const r = 12 + Math.random() * 10;
+    const elev = 2 + Math.random() * 8;
+    const k = makeKirby(Math.cos(a) * r, elev, Math.sin(a) * r);
+    scene.add(k);
+    kirbys.push(k);
+}
+
+// ═══ PROJECTILES / EFFECTS ═════════════════════════════════════════════
+const projectiles = [];   // cutters
+const blackHoles  = [];
+const lasers      = [];
+const iceBalls    = [];
+
+// CUTTER
+function spawnCutter(forwardDir) {
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(
+        new THREE.TorusGeometry(0.4, 0.07, 8, 32, Math.PI * 1.6),
+        new THREE.MeshStandardMaterial({
+            color: 0xffd700, emissive: 0xffaa44, emissiveIntensity: 1.6,
+            metalness: 0.85, roughness: 0.18, side: THREE.DoubleSide
+        })
+    );
+    g.add(blade);
+    const inner = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.04, 6, 24, Math.PI * 1.6),
+        new THREE.MeshStandardMaterial({
+            color: 0xff66cc, emissive: 0xff66cc, emissiveIntensity: 1.5,
+            metalness: 0.5, roughness: 0.2
+        })
+    );
+    g.add(inner);
+    g.position.copy(marx.position);
+    g.userData.vel = forwardDir.clone().multiplyScalar(0.5);
+    g.userData.life = 1800;
+    g.userData.hits = new Set();
+    scene.add(g);
+    projectiles.push(g);
+    audio.playCutter();
+}
+
+// BLACK HOLE
+function spawnBlackHole(target) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(
+        new THREE.SphereGeometry(1.2, 32, 24),
+        new THREE.ShaderMaterial({
+            uniforms: { time: { value: 0 } },
+            vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+            fragmentShader: `
+                uniform float time;
+                varying vec2 vUv;
+                void main(){
+                    vec2 c = vUv - 0.5;
+                    float a = atan(c.y, c.x);
+                    float d = length(c);
+                    float spiral = sin(a * 8.0 + time * 6.0 - d * 30.0);
+                    vec3 col = mix(vec3(0.0), vec3(0.5, 0.0, 0.6), spiral * 0.5 + 0.5);
+                    col = mix(col, vec3(0.0), smoothstep(0.0, 0.25, d));
+                    float edge = smoothstep(0.42, 0.5, d);
+                    col += vec3(1.0, 0.4, 0.8) * edge;
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `,
+            side: THREE.DoubleSide
+        })
+    );
+    g.add(core);
+    // Accretion ring
+    const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.6, 0.15, 12, 48),
+        new THREE.MeshBasicMaterial({
+            color: 0xff66cc,
+            transparent: true, opacity: 0.7,
+            blending: THREE.AdditiveBlending
+        })
+    );
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    g.userData.ring = ring;
+    g.userData.life = 1700;
+    g.position.copy(target);
+    scene.add(g);
+    blackHoles.push(g);
+
+    // Local point light
+    const pl = new THREE.PointLight(0xaa00ff, 3.0, 12, 1.5);
+    g.add(pl);
+    g.userData.light = pl;
+    audio.playBlackHole();
+}
+
+// LASER
+function spawnLaser(forwardDir) {
+    const g = new THREE.Group();
+    const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.05, 25, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+            color: 0xff66cc,
+            transparent: true, opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide
+        })
+    );
+    beam.rotation.x = Math.PI / 2;
+    beam.position.z = -12.5;
+    g.add(beam);
+    // Bright core
+    const core = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.02, 25, 8, 1, true),
+        new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true, opacity: 1,
+            blending: THREE.AdditiveBlending
+        })
+    );
+    core.rotation.x = Math.PI / 2;
+    core.position.z = -12.5;
+    g.add(core);
+    g.position.copy(marx.position);
+    // Orient toward forward
+    const targetPos = marx.position.clone().add(forwardDir);
+    g.lookAt(targetPos);
+    g.userData.life = 320;
+    g.userData.dir = forwardDir.clone();
+    g.userData.hits = new Set();
+    scene.add(g);
+    lasers.push(g);
+    audio.playLaser();
+}
+
+// ICE BALL
+function spawnIceBall(target) {
+    const g = new THREE.Group();
+    const ice = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.4, 1),
+        new THREE.MeshStandardMaterial({
+            color: 0xaaccff, emissive: 0x4488cc, emissiveIntensity: 0.4,
+            metalness: 0.2, roughness: 0.15, transparent: true, opacity: 0.9
+        })
+    );
+    g.add(ice);
+    // Glint inner shape
+    const glint = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.7, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending })
+    );
+    g.add(glint);
+    g.position.set(target.x, target.y + 12, target.z);
+    g.userData.target = target.clone();
+    g.userData.fallSpeed = 0;
+    g.userData.life = 4000;
+    g.userData.hit = false;
+    scene.add(g);
+    iceBalls.push(g);
+    audio.playIceDrop();
+}
+
+// ═══ GPU PARTICLE TRAIL (Marx) ═════════════════════════════════════════
+const trailCount = 280;
+const trailGeo = new THREE.BufferGeometry();
+const tPos = new Float32Array(trailCount * 3);
+const tBirth = new Float32Array(trailCount);
+const tSeed = new Float32Array(trailCount);
+for (let i = 0; i < trailCount; i++) { tBirth[i] = -10; tSeed[i] = Math.random(); }
+trailGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+trailGeo.setAttribute('birth',    new THREE.BufferAttribute(tBirth, 1));
+trailGeo.setAttribute('seed',     new THREE.BufferAttribute(tSeed, 1));
+
+const trailMat = new THREE.ShaderMaterial({
+    uniforms: {
+        time:   { value: 0 },
+        size:   { value: 90 },
+        color1: { value: new THREE.Color(0xff66cc) },
+        color2: { value: new THREE.Color(0xffd700) }
+    },
+    vertexShader: `
+        attribute float birth;
+        attribute float seed;
+        uniform float time, size;
+        varying float vAlpha;
+        varying float vSeed;
+        void main(){
+            float age = max(0.0, time - birth);
+            float life = 1.4;
+            float t = age / life;
+            vAlpha = (1.0 - t) * step(0.0, t) * step(t, 1.0);
+            vSeed = seed;
+            vec3 pos = position;
+            pos.y += sin(time * 2.0 + seed * 6.28) * 0.2 * t;
+            pos.x += cos(time * 1.5 + seed * 6.28) * 0.15 * t;
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            gl_Position = projectionMatrix * mv;
+            gl_PointSize = size * (1.0 - t * 0.4) * (300.0 / -mv.z);
+        }
+    `,
+    fragmentShader: `
+        uniform vec3 color1, color2;
+        varying float vAlpha;
+        varying float vSeed;
+        void main(){
+            vec2 c = gl_PointCoord - 0.5;
+            float d = length(c);
+            if (d > 0.5) discard;
+            float soft = 1.0 - smoothstep(0.15, 0.5, d);
+            vec3 col = mix(color1, color2, vSeed);
+            gl_FragColor = vec4(col, soft * vAlpha * 0.7);
+        }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+});
+const trailPoints = new THREE.Points(trailGeo, trailMat);
+scene.add(trailPoints);
+
+let trailIdx = 0;
+function emitTrail(time, x, y, z, count = 3) {
+    const posA = trailGeo.attributes.position;
+    const birA = trailGeo.attributes.birth;
+    const seeA = trailGeo.attributes.seed;
+    for (let n = 0; n < count; n++) {
+        const i = trailIdx++ % trailCount;
+        posA.setXYZ(i,
+            x + (Math.random()-0.5) * 0.6,
+            y + (Math.random()-0.5) * 0.4,
+            z + (Math.random()-0.5) * 0.6);
+        birA.array[i] = time;
+        seeA.array[i] = Math.random();
+    }
+    posA.needsUpdate = true; birA.needsUpdate = true; seeA.needsUpdate = true;
+}
+
+// ═══ INPUT ═════════════════════════════════════════════════════════════
+const keys = {};
+let mouseYaw = 0, mousePitch = -0.05;
+let mouseLocked = false;
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup',   e => keys[e.code] = false);
+renderer.domElement.addEventListener('click', () => {
+    if (!gameStarted) return;
+    renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+    mouseLocked = (document.pointerLockElement === renderer.domElement);
+});
+document.addEventListener('mousemove', e => {
+    if (!mouseLocked) return;
+    mouseYaw   -= e.movementX * 0.0025;
+    mousePitch -= e.movementY * 0.0025;
+    mousePitch = Math.max(-1.0, Math.min(0.7, mousePitch));
+});
+
+// ═══ STATE ═════════════════════════════════════════════════════════════
+let score = 0, hits = 0;
+let kirbysLeft = NUM_KIRBYS;
+let cutterCD = 0, holeCD = 0, laserCD = 0, iceCD = 0, warpCD = 0;
+const CUTTER_CD = 600, HOLE_CD = 4000, LASER_CD = 2400, ICE_CD = 3000, WARP_CD = 900;
+let warpActive = 0;
+const WARP_DUR = 250;
+
+let velocity = new THREE.Vector3();
+const tmpForward = new THREE.Vector3();
+const tmpRight = new THREE.Vector3();
+const tmpDir = new THREE.Vector3();
+
+let gameStarted = false;
+let lastTime = performance.now();
+let elapsedSec = 0;
+let lastLaughTime = 0;
+
+// ═══ HUD HELPERS ═══════════════════════════════════════════════════════
+function setBar(id, pct) { document.getElementById(id).style.width = pct + '%'; }
+function showPopup(text, x, y, color = '#ffd700') {
+    const p = document.createElement('div');
+    p.className = 'popup';
+    p.textContent = text;
+    p.style.left = x + 'px'; p.style.top = y + 'px';
+    p.style.color = color;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1400);
+}
+function worldToScreen(pos3) {
+    const v = pos3.clone().project(camera);
+    return { x: (v.x + 1) * window.innerWidth / 2, y: (1 - v.y) * window.innerHeight / 2 };
+}
+
+function damageKirby(k, amount, label = '+10', color = '#ff66cc') {
+    if (k.userData.defeated) return;
+    k.userData.hp -= amount;
+    hits++;
+    document.getElementById('hits').textContent = hits;
+    score += 10 * amount;
+    document.getElementById('score').textContent = score;
+    const sp = worldToScreen(new THREE.Vector3(k.position.x, k.position.y + 1, k.position.z));
+    showPopup(label, sp.x, sp.y, color);
+    audio.playKirbyHurt();
+    // Knockback
+    const dx = k.position.x - marx.position.x;
+    const dy = k.position.y - marx.position.y;
+    const dz = k.position.z - marx.position.z;
+    const d = Math.hypot(dx, dy, dz) || 1;
+    k.userData.knockback.set(dx/d * 0.18, dy/d * 0.05 + 0.05, dz/d * 0.18);
+    k.userData.knockbackTimer = 200;
+    // Flash
+    k.userData.body.material.emissiveIntensity = 1.2;
+    setTimeout(() => { if (k.userData.body) k.userData.body.material.emissiveIntensity = 0.18; }, 120);
+    if (k.userData.hp <= 0) defeatKirby(k);
+}
+function defeatKirby(k) {
+    k.userData.defeated = true;
+    k.userData.defeatTime = performance.now();
+    score += 100;
+    kirbysLeft -= 1;
+    document.getElementById('score').textContent = score;
+    document.getElementById('kirbys-left').textContent = kirbysLeft;
+    audio.playKirbyDefeat();
+    if (k.userData.hpBar) { k.userData.hpBar.remove(); k.userData.hpBar = null; }
+    const sp = worldToScreen(new THREE.Vector3(k.position.x, k.position.y + 1.5, k.position.z));
+    showPopup('+100 STAR!', sp.x, sp.y, '#ffd700');
+    if (kirbysLeft === 0) winGame();
+}
+
+// ═══ GAME LOOP ═════════════════════════════════════════════════════════
+function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(50, now - lastTime);
+    lastTime = now;
+    elapsedSec += dt / 1000;
+
+    // Update time uniforms
+    marxMat.uniforms.time.value = elapsedSec;
+    cinematicPass.uniforms.time.value = elapsedSec;
+    trailMat.uniforms.time.value = elapsedSec;
+    starMat.uniforms.time.value = elapsedSec;
+    novaCore.material.uniforms.time.value = elapsedSec;
+
+    // Nova rotation
+    novaGroup.rotation.y += 0.0006;
+    novaGroup.children.forEach(c => { if (c.userData.spin) c.rotation.z += c.userData.spin * dt; });
+
+    if (!gameStarted) { composer.render(); return; }
+
+    // ── Cooldowns ─────────────────────────────────────────────────────
+    cutterCD = Math.max(0, cutterCD - dt);
+    holeCD   = Math.max(0, holeCD - dt);
+    laserCD  = Math.max(0, laserCD - dt);
+    iceCD    = Math.max(0, iceCD - dt);
+    warpCD   = Math.max(0, warpCD - dt);
+    warpActive = Math.max(0, warpActive - dt);
+
+    setBar('cd-cutter', cutterCD ? (1 - cutterCD/CUTTER_CD) * 100 : 100);
+    setBar('cd-hole',   holeCD   ? (1 - holeCD/HOLE_CD) * 100   : 100);
+    setBar('cd-laser',  laserCD  ? (1 - laserCD/LASER_CD) * 100 : 100);
+    setBar('cd-ice',    iceCD    ? (1 - iceCD/ICE_CD) * 100     : 100);
+    setBar('cd-warp',   warpCD   ? (1 - warpCD/WARP_CD) * 100   : 100);
+
+    // ── Movement ──────────────────────────────────────────────────────
+    tmpForward.set(Math.sin(mouseYaw), 0, Math.cos(mouseYaw));
+    tmpRight.set(Math.cos(mouseYaw), 0, -Math.sin(mouseYaw));
+    tmpDir.set(0, 0, 0);
+    if (keys['KeyW']) tmpDir.add(tmpForward.clone().multiplyScalar(-1));
+    if (keys['KeyS']) tmpDir.add(tmpForward);
+    if (keys['KeyA']) tmpDir.add(tmpRight.clone().multiplyScalar(-1));
+    if (keys['KeyD']) tmpDir.add(tmpRight);
+    // Vertical movement based on mouse pitch when moving
+    if (keys['Space']) {} // Reserved for cutter
+    if (keys['KeyR']) tmpDir.y += 1;
+    if (keys['KeyC']) tmpDir.y -= 1;
+
+    let baseSpeed = 0.018;
+    if (warpActive > 0) baseSpeed = 0.09;
+    if (tmpDir.lengthSq() > 0.001) {
+        tmpDir.normalize().multiplyScalar(baseSpeed * dt);
+        velocity.lerp(tmpDir, 0.22);
+    } else {
+        velocity.multiplyScalar(0.86);
+    }
+
+    if ((keys['ShiftLeft'] || keys['ShiftRight']) && warpCD === 0) {
+        warpActive = WARP_DUR; warpCD = WARP_CD;
+        audio.playWarp();
+        // Burst particles on warp
+        for (let p = 0; p < 25; p++) {
+            emitTrail(elapsedSec, marx.position.x, marx.position.y, marx.position.z, 1);
+        }
+    }
+
+    marx.position.add(velocity);
+    // Keep within reasonable bounds (giant arena)
+    marx.position.clampScalar(-60, 60);
+    marx.position.y = Math.max(-15, Math.min(35, marx.position.y));
+
+    // Floating bob
+    marx.position.y += Math.sin(now * 0.0035) * 0.05;
+
+    // Marx faces movement direction smoothly
+    if (velocity.lengthSq() > 0.0001) {
+        const targetYaw = Math.atan2(velocity.x, velocity.z);
+        marx.rotation.y += ((targetYaw - marx.rotation.y + Math.PI*3) % (Math.PI*2) - Math.PI) * 0.12;
+    }
+
+    // Wing flap animation
+    const flap = Math.sin(now * 0.018) * 0.7 + 0.2;
+    leftWing.rotation.y =  flap * 0.7;
+    rightWing.rotation.y = -flap * 0.7;
+    leftWing.position.y = 0.1 + flap * 0.04;
+    rightWing.position.y = 0.1 + flap * 0.04;
+
+    // Hat flop
+    hatLeft.rotation.x = Math.sin(now * 0.004) * 0.1;
+    hatRight.rotation.x = Math.cos(now * 0.004) * 0.1;
+
+    // Trail emit
+    emitTrail(elapsedSec, marx.position.x, marx.position.y - 0.4, marx.position.z, warpActive > 0 ? 6 : 2);
+
+    // Aura light
+    auraLight.position.copy(marx.position);
+    auraLight.intensity = warpActive > 0 ? 4.5 : 2.5;
+
+    // ── Camera follow ────────────────────────────────────────────────
+    const camDist = 8;
+    const camHt   = 2.5 + Math.sin(mousePitch) * 5;
+    camera.position.lerp(new THREE.Vector3(
+        marx.position.x + Math.sin(mouseYaw) * camDist,
+        marx.position.y + camHt,
+        marx.position.z + Math.cos(mouseYaw) * camDist
+    ), 0.14);
+    camera.lookAt(marx.position.x, marx.position.y + 0.3, marx.position.z);
+
+    // Forward direction (where Marx is looking)
+    const fwd = new THREE.Vector3(-Math.sin(mouseYaw), 0, -Math.cos(mouseYaw));
+    fwd.y = -Math.sin(mousePitch);
+    fwd.normalize();
+
+    // ── Abilities ────────────────────────────────────────────────────
+    if (keys['Space'] && cutterCD === 0) {
+        cutterCD = CUTTER_CD;
+        spawnCutter(fwd);
+    }
+    if (keys['KeyQ'] && holeCD === 0) {
+        holeCD = HOLE_CD;
+        const target = marx.position.clone().add(fwd.clone().multiplyScalar(8));
+        spawnBlackHole(target);
+    }
+    if (keys['KeyE'] && laserCD === 0) {
+        laserCD = LASER_CD;
+        spawnLaser(fwd);
+    }
+    if (keys['KeyF'] && iceCD === 0) {
+        iceCD = ICE_CD;
+        // Drop on closest kirby
+        let closest = null, cd = Infinity;
+        kirbys.forEach(k => {
+            if (k.userData.defeated) return;
+            const d = k.position.distanceToSquared(marx.position);
+            if (d < cd) { cd = d; closest = k; }
+        });
+        const target = closest ? closest.position.clone() : marx.position.clone().add(fwd.clone().multiplyScalar(6));
+        spawnIceBall(target);
+    }
+
+    // Marx laugh ambient
+    if (now - lastLaughTime > 11000 + Math.random() * 7000) {
+        lastLaughTime = now;
+        audio.playMarxLaugh();
+    }
+
+    // ── Update PROJECTILES (cutters) ─────────────────────────────────
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.position.add(p.userData.vel);
+        p.rotation.x += 0.18; p.rotation.z += 0.12;
+        p.userData.life -= dt;
+        // Hit detection
+        kirbys.forEach(k => {
+            if (k.userData.defeated || p.userData.hits.has(k)) return;
+            if (p.position.distanceToSquared(k.position) < 1.5) {
+                damageKirby(k, 1, '+10', '#ffd700');
+                p.userData.hits.add(k);
+            }
+        });
+        if (p.userData.life <= 0 ||
+            Math.abs(p.position.x) > 100 || Math.abs(p.position.y) > 80 || Math.abs(p.position.z) > 100) {
+            scene.remove(p);
+            projectiles.splice(i, 1);
+        }
+    }
+
+    // ── Update BLACK HOLES ───────────────────────────────────────────
+    for (let i = blackHoles.length - 1; i >= 0; i--) {
+        const h = blackHoles[i];
+        h.userData.life -= dt;
+        h.children[0].material.uniforms.time.value = elapsedSec;
+        h.userData.ring.rotation.z += 0.04;
+        const lifeT = 1 - h.userData.life / 1700;
+        const scl = lifeT < 0.2 ? lifeT * 5 : lifeT > 0.8 ? (1 - lifeT) * 5 : 1;
+        h.scale.setScalar(scl);
+        // Pull kirbys
+        kirbys.forEach(k => {
+            if (k.userData.defeated) return;
+            const dx = h.position.x - k.position.x;
+            const dy = h.position.y - k.position.y;
+            const dz = h.position.z - k.position.z;
+            const d = Math.hypot(dx, dy, dz);
+            if (d < 10) {
+                const force = 0.04 * (1 - d / 10);
+                k.position.x += (dx / d) * force * dt * 0.06;
+                k.position.y += (dy / d) * force * dt * 0.06;
+                k.position.z += (dz / d) * force * dt * 0.06;
+                if (d < 1.6) damageKirby(k, 1, '+10 PULL', '#aa00ff');
+            }
+        });
+        if (h.userData.life <= 0) { scene.remove(h); blackHoles.splice(i, 1); }
+    }
+
+    // ── Update LASERS ────────────────────────────────────────────────
+    for (let i = lasers.length - 1; i >= 0; i--) {
+        const l = lasers[i];
+        l.userData.life -= dt;
+        const lifeT = l.userData.life / 320;
+        l.children.forEach(c => { if (c.material) c.material.opacity = lifeT * 0.85; });
+        // Hit detection — any kirby within laser cone
+        kirbys.forEach(k => {
+            if (k.userData.defeated || l.userData.hits.has(k)) return;
+            const toK = k.position.clone().sub(l.position);
+            const proj = toK.dot(l.userData.dir);
+            if (proj < 0 || proj > 25) return;
+            const closestPt = l.position.clone().add(l.userData.dir.clone().multiplyScalar(proj));
+            if (closestPt.distanceToSquared(k.position) < 1.4) {
+                damageKirby(k, 2, '+20 ZAP', '#ff66cc');
+                l.userData.hits.add(k);
+            }
+        });
+        if (l.userData.life <= 0) { scene.remove(l); lasers.splice(i, 1); }
+    }
+
+    // ── Update ICE BALLS ─────────────────────────────────────────────
+    for (let i = iceBalls.length - 1; i >= 0; i--) {
+        const b = iceBalls[i];
+        b.userData.life -= dt;
+        b.rotation.x += 0.04; b.rotation.y += 0.03;
+        if (!b.userData.hit) {
+            b.userData.fallSpeed += 0.0006 * dt;
+            b.position.y -= b.userData.fallSpeed * dt;
+            if (b.position.y <= b.userData.target.y) {
+                b.userData.hit = true;
+                b.position.y = b.userData.target.y;
+                audio.playIceImpact();
+                // AOE damage
+                kirbys.forEach(k => {
+                    if (k.userData.defeated) return;
+                    if (k.position.distanceToSquared(b.position) < 9) {
+                        damageKirby(k, 2, '+20 ICE', '#66ccff');
+                    }
+                });
+            }
+        } else {
+            b.scale.multiplyScalar(0.97);
+            if (b.scale.x < 0.1) { scene.remove(b); iceBalls.splice(i, 1); continue; }
+        }
+        if (b.userData.life <= 0) { scene.remove(b); iceBalls.splice(i, 1); }
+    }
+
+    // ── Update KIRBYS ─────────────────────────────────────────────────
+    kirbys.forEach(k => {
+        if (k.userData.defeated) {
+            // Spin and fade
+            k.rotation.y += 0.2; k.rotation.x += 0.15;
+            const age = now - k.userData.defeatTime;
+            const opa = Math.max(0, 1 - age / 1600);
+            k.position.y += 0.05;
+            k.children.forEach(c => {
+                if (c.material) {
+                    c.material.transparent = true;
+                    c.material.opacity = opa;
+                }
+            });
+            // Burst particles
+            if (age < 200) emitTrail(elapsedSec, k.position.x, k.position.y, k.position.z, 4);
+            if (age > 1600 && k.parent) scene.remove(k);
+            return;
+        }
+
+        // Knockback
+        if (k.userData.knockbackTimer > 0) {
+            k.userData.knockbackTimer -= dt;
+            k.position.add(k.userData.knockback);
+            k.userData.knockback.multiplyScalar(0.92);
+        }
+
+        // Bob and float
+        k.userData.bobPhase += dt * 0.003;
+        k.position.y += Math.sin(k.userData.bobPhase) * 0.012;
+
+        // Idle wander toward Marx (if close they slowly orbit)
+        const dx = marx.position.x - k.position.x;
+        const dy = marx.position.y - k.position.y;
+        const dz = marx.position.z - k.position.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d > 18) {
+            k.position.x += (dx/d) * k.userData.speed * dt * 0.06;
+            k.position.y += (dy/d) * k.userData.speed * dt * 0.06 * 0.5;
+            k.position.z += (dz/d) * k.userData.speed * dt * 0.06;
+        } else if (d > 6) {
+            // Hover in formation
+            const ang = Math.atan2(dx, dz) + dt * 0.0003;
+            k.position.x = marx.position.x + Math.sin(ang) * (10 + Math.sin(k.userData.bobPhase * 0.5) * 1.5);
+            k.position.z = marx.position.z + Math.cos(ang) * (10 + Math.sin(k.userData.bobPhase * 0.5) * 1.5);
+        }
+        // Face Marx
+        k.lookAt(marx.position.x, k.position.y, marx.position.z);
+
+        // Random poyo
+        if (Math.random() < 0.0008) audio.playKirbyPoyo();
+
+        // HP bar
+        if (k.userData.hpBar) {
+            const sp = worldToScreen(new THREE.Vector3(k.position.x, k.position.y + 0.9, k.position.z));
+            k.userData.hpBar.style.left = (sp.x - 30) + 'px';
+            k.userData.hpBar.style.top  = sp.y + 'px';
+            const hpPct = (k.userData.hp / k.userData.maxHp) * 100;
+            k.userData.hpFill.style.width = hpPct + '%';
+        }
+    });
+
+    // ── Asteroid orbit ───────────────────────────────────────────────
+    asteroids.forEach(a => {
+        a.rotation.x += a.userData.spin.x * dt;
+        a.rotation.y += a.userData.spin.y * dt;
+        a.rotation.z += a.userData.spin.z * dt;
+        a.position.x += a.userData.orbit.x * dt;
+        a.position.z += a.userData.orbit.z * dt;
+    });
+
+    // ── Stars rotate gently ──────────────────────────────────────────
+    stars.rotation.y += 0.0001;
+
+    composer.render();
+}
+requestAnimationFrame(tick);
+
+// ═══ START / WIN ═══════════════════════════════════════════════════════
+document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('title').classList.add('hidden');
+    audio.init();
+    audio.startAmbient();
+    gameStarted = true;
+    renderer.domElement.requestPointerLock();
+});
+
+function winGame() {
+    setTimeout(() => {
+        document.getElementById('win-screen').classList.add('show');
+        document.getElementById('win-score').textContent =
+            `SCORE · ${score} · HITS · ${hits}`;
+        document.exitPointerLock();
+    }, 1500);
+}
+
+// ═══ RESIZE ════════════════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    bloomPass.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
